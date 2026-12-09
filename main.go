@@ -8,7 +8,7 @@ import (
 )
 
 //go:embed templates/index.html
-//update arn in repo variable
+//update arn in repo variable from roles
 var templateFiles embed.FS
 
 func main() {
