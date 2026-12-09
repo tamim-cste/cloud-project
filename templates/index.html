@@ -19,9 +19,9 @@
       body {
         min-height: 100vh;
         margin: 0;
-        display: grid;
-        place-items: center;
-        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
         padding: 24px;
         background:
           radial-gradient(ellipse at 18% 18%, rgb(255 119 177 / 35%), transparent 32%),
@@ -29,9 +29,53 @@
           linear-gradient(135deg, #21164f, #412576 52%, #183b62);
       }
 
+      .site-header {
+        display: flex;
+        width: min(100%, 960px);
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 12px 10px 18px;
+        border: 1px solid rgb(255 255 255 / 24%);
+        border-radius: 16px;
+        background: rgb(23 19 59 / 32%);
+        backdrop-filter: blur(12px);
+      }
+
+      .brand,
+      .site-nav a {
+        color: #fff;
+        text-decoration: none;
+      }
+
+      .brand {
+        font-size: 15px;
+        font-weight: 750;
+        letter-spacing: -0.02em;
+      }
+
+      .site-nav {
+        display: flex;
+        gap: 4px;
+      }
+
+      .site-nav a {
+        padding: 9px 13px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        transition: background-color 160ms ease;
+      }
+
+      .site-nav a:hover,
+      .site-nav a:focus-visible {
+        outline: none;
+        background: rgb(255 255 255 / 16%);
+      }
+
       main {
         position: relative;
         width: min(100%, 680px);
+        margin: auto;
         padding: clamp(36px, 8vw, 72px);
         overflow: hidden;
         border: 1px solid rgb(255 255 255 / 70%);
@@ -105,15 +149,38 @@
         box-shadow: 0 0 0 4px rgb(68 200 145 / 16%);
         content: "";
       }
+
+      @media (max-width: 420px) {
+        body {
+          padding: 16px;
+        }
+
+        .site-header {
+          padding-left: 12px;
+        }
+
+        .site-nav a {
+          padding: 8px 9px;
+          font-size: 13px;
+        }
+      }
     </style>
   </head>
   <body>
-    <main>
+    <header class="site-header">
+      <a class="brand" href="#home">Cloud Project</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#home" aria-current="page">Home</a>
+        <a href="#about">About</a>
+        <a href="#status">Status</a>
+      </nav>
+    </header>
+    <main id="home">
       <div class="sparkle" aria-hidden="true">✦</div>
       <p class="eyebrow">A bright new beginning</p>
       <h1>Hey! This is my <span>first Cloud Project.</span></h1>
-      <p class="description">A little idea, a big sky, and the start of something wonderful.</p>
-      <div class="status">Up and running in the cloud</div>
+      <p class="description" id="about">A little idea, a big sky, and the start of something wonderful.</p>
+      <div class="status" id="status">Up and running in the cloud</div>
     </main>
   </body>
 </html>
