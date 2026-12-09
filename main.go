@@ -8,6 +8,7 @@ import (
 )
 
 //go:embed templates/index.html
+//update arn in repo variable
 var templateFiles embed.FS
 
 func main() {
