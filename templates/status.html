@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Project Status | My First Cloud Project</title>
+    <title>Victory Day 2026 | My First Cloud Project</title>
     <style>
       :root {
         color-scheme: light;
@@ -82,16 +82,27 @@
         text-align: center;
       }
 
-      .sparkle {
-        display: inline-grid;
-        width: 58px;
-        height: 58px;
-        margin-bottom: 24px;
-        place-items: center;
-        border-radius: 18px;
-        background: linear-gradient(135deg, #4f8df7, #70d6ff);
-        box-shadow: 0 10px 24px rgb(51 136 221 / 30%);
-        font-size: 28px;
+      .flag {
+        position: relative;
+        width: min(180px, 60vw);
+        aspect-ratio: 10 / 6;
+        margin: 0 auto 28px;
+        overflow: hidden;
+        border-radius: 4px;
+        background: #006a4e;
+        box-shadow: 0 12px 28px rgb(4 18 42 / 20%);
+      }
+
+      .flag::before {
+        position: absolute;
+        top: 50%;
+        left: 45%;
+        height: 40%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: #f42a41;
+        content: "";
+        transform: translate(-50%, -50%);
       }
 
       .eyebrow {
@@ -199,10 +210,10 @@
       </nav>
     </header>
     <main>
-      <div class="sparkle" aria-hidden="true">✦</div>
-      <p class="eyebrow">Project status</p>
-      <h1>Your project is <span>up and running.</span></h1>
-      <p class="description">The app is responding and serving this status page from the cloud.</p>
+      <div class="flag" role="img" aria-label="Flag of Bangladesh"></div>
+      <p class="eyebrow">Bangladesh | 16 December</p>
+      <h1>Victory Day <span>2026</span></h1>
+      <p class="description">Honoring the courage, sacrifice, and spirit of freedom.</p>
       <div class="status">Up and running in the cloud</div>
       <a class="cta" href="/">Back to home</a>
     </main>

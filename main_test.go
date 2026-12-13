@@ -12,10 +12,10 @@ func TestPageRoutes(t *testing.T) {
 	tests := []struct {
 		path           string
 		wantStatusCode int
-		wantContent    string
+		wantContent    []string
 	}{
-		{path: "/", wantStatusCode: http.StatusOK, wantContent: `href="/status">Check project status`},
-		{path: "/status", wantStatusCode: http.StatusOK, wantContent: "Your project is"},
+		{path: "/", wantStatusCode: http.StatusOK, wantContent: []string{`href="/status">Check project status`}},
+		{path: "/status", wantStatusCode: http.StatusOK, wantContent: []string{"Victory Day", `aria-label="Flag of Bangladesh"`}},
 		{path: "/unknown", wantStatusCode: http.StatusNotFound},
 	}
 
@@ -28,8 +28,10 @@ func TestPageRoutes(t *testing.T) {
 			if response.Code != tt.wantStatusCode {
 				t.Fatalf("status code = %d, want %d", response.Code, tt.wantStatusCode)
 			}
-			if tt.wantContent != "" && !strings.Contains(response.Body.String(), tt.wantContent) {
-				t.Fatalf("response does not contain %q", tt.wantContent)
+			for _, content := range tt.wantContent {
+				if !strings.Contains(response.Body.String(), content) {
+					t.Errorf("response does not contain %q", content)
+				}
 			}
 		})
 	}

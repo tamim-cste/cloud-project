@@ -5,7 +5,7 @@ A lightweight Go web application packaged as a Docker image and deployed to Amaz
 ## Features
 
 - Responsive home and status pages with a blue theme.
-- Project status page at `/status`.
+- Project status page at `/status`, featuring a Bangladesh flag and a Victory Day 2026 heading.
 - Docker image built from a minimal, multi-stage Go build.
 - Automated image publishing and EC2 deployment on pushes to `main`.
 - AWS authentication from GitHub Actions through OIDC; no long-lived AWS access keys are stored in GitHub.
@@ -15,7 +15,7 @@ A lightweight Go web application packaged as a Docker image and deployed to Amaz
 | Path | Description |
 | --- | --- |
 | `/` | Home page |
-| `/status` | Informational status page |
+| `/status` | Victory Day 2026 page with an informational app status |
 
 The status page confirms the app can serve an HTTP page. It does not check the health of AWS services or other dependencies.
 

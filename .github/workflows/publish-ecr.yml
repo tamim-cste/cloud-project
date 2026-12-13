@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  ci:
-    name: Test and publish image
+  CI:
+    name: Build and push image to ECR
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -64,9 +64,9 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-  cd:
+  CD:
     name: Deploy to EC2
-    needs: ci
+    needs: CI
     runs-on: ubuntu-latest
     permissions:
       contents: read
