@@ -10,6 +10,7 @@ import (
 // go:embed templates/index.html
 //update arn in repo variable from roles in github
 // update iam role for accessing codedeploy
+// add iam role for github actions to access codedeploy
 
 var templateFiles embed.FS
 
