@@ -18,6 +18,9 @@ jobs:
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
       ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      CODEDEPLOY_APPLICATION_NAME: ${{ vars.CODEDEPLOY_APPLICATION_NAME }}
+      CODEDEPLOY_DEPLOYMENT_GROUP_NAME: ${{ vars.CODEDEPLOY_DEPLOYMENT_GROUP_NAME }}
+      CODEDEPLOY_BUCKET: ${{ vars.CODEDEPLOY_BUCKET }}
 
     steps:
       - name: Check out source
@@ -45,7 +48,7 @@ jobs:
           tags: |
             type=sha,prefix=sha-
             type=ref,event=tag
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest
 
       - name: Build and push image
         uses: docker/build-push-action@v6
@@ -54,3 +57,46 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Create CodeDeploy revision
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          if [[ -z "$CODEDEPLOY_APPLICATION_NAME" ]]; then
+            echo "::error::Set the CODEDEPLOY_APPLICATION_NAME repository variable."
+            exit 1
+          fi
+          if [[ -z "$CODEDEPLOY_DEPLOYMENT_GROUP_NAME" ]]; then
+            echo "::error::Set the CODEDEPLOY_DEPLOYMENT_GROUP_NAME repository variable."
+            exit 1
+          fi
+          if [[ -z "$CODEDEPLOY_BUCKET" ]]; then
+            echo "::error::Set the CODEDEPLOY_BUCKET repository variable."
+            exit 1
+          fi
+
+          printf '%s\n%s\n' "$AWS_REGION" "$ECR_REGISTRY/$ECR_REPOSITORY:latest" > scripts/deploy.env
+          zip -q -r deployment.zip appspec.yml scripts
+          aws s3 cp deployment.zip \
+            "s3://$CODEDEPLOY_BUCKET/cloud-project/$GITHUB_SHA.zip"
+
+      - name: Deploy to EC2 with CodeDeploy
+        id: deploy
+        run: |
+          deployment_id=$(aws deploy create-deployment \
+            --application-name "$CODEDEPLOY_APPLICATION_NAME" \
+            --deployment-group-name "$CODEDEPLOY_DEPLOYMENT_GROUP_NAME" \
+            --revision "revisionType=S3,s3Location={bucket=$CODEDEPLOY_BUCKET,key=cloud-project/$GITHUB_SHA.zip,bundleType=zip}" \
+            --description "Deploy $GITHUB_SHA" \
+            --query deploymentId \
+            --output text)
+
+          echo "deployment-id=$deployment_id" >> "$GITHUB_OUTPUT"
+
+          if ! aws deploy wait deployment-successful --deployment-id "$deployment_id"; then
+            aws deploy get-deployment \
+              --deployment-id "$deployment_id" \
+              --query 'deploymentInfo.{status:status,errorInformation:errorInformation,instanceSummary:deploymentOverview}' \
+              --output json
+            exit 1
+          fi
