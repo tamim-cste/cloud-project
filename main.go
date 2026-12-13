@@ -9,7 +9,7 @@ import (
 
 // go:embed templates/index.html
 //update arn in repo variable from roles in github
-//https://github.com/settings/organizations/your-org/settings/roles
+
 var templateFiles embed.FS
 
 func main() {
