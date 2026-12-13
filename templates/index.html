@@ -127,6 +127,33 @@
         line-height: 1.7;
       }
 
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 26px;
+        padding: 12px 20px;
+        border: 0;
+        border-radius: 999px;
+        background: #b94343;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 700;
+        text-decoration: none;
+        transition: background-color 180ms ease, transform 180ms ease;
+      }
+
+      .cta:hover,
+      .cta:focus-visible {
+        background: #28764a;
+        transform: translateY(-2px);
+      }
+
+      .cta:focus-visible {
+        outline: 3px solid #78c68a;
+        outline-offset: 3px;
+      }
+
       .status {
         display: inline-flex;
         align-items: center;
@@ -180,6 +207,7 @@
       <p class="eyebrow">A bright new beginning</p>
       <h1>Hey! This is my <span>first Cloud Project.</span></h1>
       <p class="description" id="about">A little idea, a big sky, and the start of something wonderful.</p>
+      <a class="cta" href="#status">Check project status</a>
       <div class="status" id="status">Up and running in the cloud</div>
     </main>
   </body>
