@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # This path is for ubuntu but best practice is to install system-wide packages in /usr/local/bin and user packages in ~/.local/bin
-export PATH="/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+#export PATH="/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 mapfile -t deployment_config < "$SCRIPT_DIR/deploy.env"
