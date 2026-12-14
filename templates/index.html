@@ -177,6 +177,77 @@
         content: "";
       }
 
+      .destinations {
+        width: min(100%, 960px);
+        margin: 34px auto 8px;
+      }
+
+      .destinations-heading {
+        margin: 0 0 16px;
+        color: #fff;
+        font-size: 1.15rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        text-align: center;
+      }
+
+      .destination-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .destination-card {
+        overflow: hidden;
+        border: 1px solid rgb(255 255 255 / 28%);
+        border-radius: 18px;
+        background: rgb(248 251 255 / 97%);
+        box-shadow: 0 16px 38px rgb(4 18 42 / 24%);
+        transition: transform 180ms ease, box-shadow 180ms ease;
+      }
+
+      .destination-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 22px 46px rgb(4 18 42 / 34%);
+      }
+
+      .destination-art {
+        display: grid;
+        min-height: 132px;
+        place-items: center;
+        font-size: 48px;
+      }
+
+      .cox-art {
+        background: linear-gradient(160deg, #8ee3ee 0%, #49b8dc 48%, #1876b7 49%, #15518b 100%);
+      }
+
+      .sundarbans-art {
+        background: linear-gradient(160deg, #a5db99 0%, #4f9d69 50%, #28664d 51%, #194c41 100%);
+      }
+
+      .sajek-art {
+        background: linear-gradient(160deg, #c8e8f4 0%, #8ec4d6 48%, #719e80 49%, #496c61 100%);
+      }
+
+      .destination-copy {
+        padding: 16px 18px 18px;
+      }
+
+      .destination-copy h3 {
+        margin: 0;
+        color: #17365d;
+        font-size: 1.05rem;
+        letter-spacing: -0.02em;
+      }
+
+      .destination-copy p {
+        margin: 7px 0 0;
+        color: #64748b;
+        font-size: 0.88rem;
+        line-height: 1.5;
+      }
+
       @media (max-width: 420px) {
         body {
           padding: 16px;
@@ -189,6 +260,16 @@
         .site-nav a {
           padding: 8px 9px;
           font-size: 13px;
+        }
+      }
+
+      @media (max-width: 680px) {
+        .destination-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .destination-art {
+          min-height: 112px;
         }
       }
     </style>
@@ -210,5 +291,31 @@
       <a class="cta" href="/status">Check project status</a>
       <div class="status" id="status">Up and running in the cloud</div>
     </main>
+    <section class="destinations" aria-labelledby="destinations-heading">
+      <h2 class="destinations-heading" id="destinations-heading">Discover beautiful Bangladesh</h2>
+      <div class="destination-grid">
+        <article class="destination-card">
+          <div class="destination-art cox-art" aria-hidden="true">🌊</div>
+          <div class="destination-copy">
+            <h3>Cox's Bazar</h3>
+            <p>Unwind beside endless waves on the world's longest natural sea beach.</p>
+          </div>
+        </article>
+        <article class="destination-card">
+          <div class="destination-art sundarbans-art" aria-hidden="true">🐅</div>
+          <div class="destination-copy">
+            <h3>The Sundarbans</h3>
+            <p>Explore a lush mangrove wilderness alive with winding rivers and wildlife.</p>
+          </div>
+        </article>
+        <article class="destination-card">
+          <div class="destination-art sajek-art" aria-hidden="true">⛰️</div>
+          <div class="destination-copy">
+            <h3>Sajek Valley</h3>
+            <p>Wake above the clouds in the peaceful green hills of the Chittagong Hill Tracts.</p>
+          </div>
+        </article>
+      </div>
+    </section>
   </body>
 </html>

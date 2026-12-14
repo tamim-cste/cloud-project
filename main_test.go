@@ -14,7 +14,12 @@ func TestPageRoutes(t *testing.T) {
 		wantStatusCode int
 		wantContent    []string
 	}{
-		{path: "/", wantStatusCode: http.StatusOK, wantContent: []string{`href="/status">Check project status`}},
+		{path: "/", wantStatusCode: http.StatusOK, wantContent: []string{
+			`href="/status">Check project status`,
+			"Cox's Bazar",
+			"The Sundarbans",
+			"Sajek Valley",
+		}},
 		{path: "/status", wantStatusCode: http.StatusOK, wantContent: []string{"Victory Day", `aria-label="Flag of Bangladesh"`}},
 		{path: "/unknown", wantStatusCode: http.StatusNotFound},
 	}
