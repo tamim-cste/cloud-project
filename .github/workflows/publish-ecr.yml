@@ -20,6 +20,7 @@ jobs:
       ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
     outputs:
       ecr_registry: ${{ steps.login-ecr.outputs.registry }}
+      image_tag: ${{ steps.image-tag.outputs.tag }}
 
     steps:
       - name: Check out source
@@ -46,13 +47,18 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # The deployment runs this immutable tag, never `latest`.
+      - name: Set deployment image tag
+        id: image-tag
+        run: echo "tag=sha-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
       - name: Generate image tags
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
           tags: |
-            type=sha,prefix=sha-
+            type=sha,prefix=sha-,format=long
             type=ref,event=tag
             type=raw,value=latest
 
@@ -64,10 +70,25 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+
   CD:
-    name: Deploy to EC2
+    name: Blue/green deploy to EC2 Auto Scaling
     needs: CI
     runs-on: ubuntu-latest
+    # One deployment at a time: each run writes the image tag to SSM, and the
+    # deployment group accepts only one active deployment.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
@@ -77,10 +98,31 @@ jobs:
       CODEDEPLOY_APPLICATION_NAME: ${{ vars.CODEDEPLOY_APPLICATION_NAME }}
       CODEDEPLOY_DEPLOYMENT_GROUP_NAME: ${{ vars.CODEDEPLOY_DEPLOYMENT_GROUP_NAME }}
       CODEDEPLOY_BUCKET: ${{ vars.CODEDEPLOY_BUCKET }}
+      IMAGE_TAG_PARAMETER: ${{ vars.IMAGE_TAG_PARAMETER }}
+      LAUNCH_TEMPLATE_ID: ${{ vars.LAUNCH_TEMPLATE_ID }}
+      IMAGE_REPOSITORY: ${{ needs.CI.outputs.ecr_registry }}/${{ vars.ECR_REPOSITORY }}
+      IMAGE_TAG: ${{ needs.CI.outputs.image_tag }}
 
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Check configuration
+        run: |
+          missing=0
+          for name in AWS_REGION ECR_REPOSITORY CODEDEPLOY_APPLICATION_NAME \
+            CODEDEPLOY_DEPLOYMENT_GROUP_NAME CODEDEPLOY_BUCKET \
+            IMAGE_TAG_PARAMETER LAUNCH_TEMPLATE_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Set the $name repository variable."
+              missing=1
+            fi
+          done
+          if [[ -z "$IMAGE_TAG" ]]; then
+            echo "::error::The CI job did not output an image tag."
+            missing=1
+          fi
+          exit "$missing"
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -88,40 +130,73 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Create CodeDeploy revision
-        env:
-          ECR_REGISTRY: ${{ needs.ci.outputs.ecr_registry }}
+      # CodeDeploy launches the green fleet from this launch template, so the
+      # user data must be in place before the deployment starts. A new version
+      # is created only when the rendered user data changed.
+      - name: Update launch template user data
         run: |
-          if [[ -z "$CODEDEPLOY_APPLICATION_NAME" ]]; then
-            echo "::error::Set the CODEDEPLOY_APPLICATION_NAME repository variable."
-            exit 1
-          fi
-          if [[ -z "$CODEDEPLOY_DEPLOYMENT_GROUP_NAME" ]]; then
-            echo "::error::Set the CODEDEPLOY_DEPLOYMENT_GROUP_NAME repository variable."
-            exit 1
-          fi
-          if [[ -z "$CODEDEPLOY_BUCKET" ]]; then
-            echo "::error::Set the CODEDEPLOY_BUCKET repository variable."
-            exit 1
+          sed \
+            -e "s|__AWS_REGION__|$AWS_REGION|g" \
+            -e "s|__IMAGE_REPOSITORY__|$IMAGE_REPOSITORY|g" \
+            -e "s|__IMAGE_TAG_PARAMETER__|$IMAGE_TAG_PARAMETER|g" \
+            scripts/user-data.sh > user-data.rendered.sh
+          user_data=$(base64 -w0 user-data.rendered.sh)
+
+          current=$(aws ec2 describe-launch-template-versions \
+            --launch-template-id "$LAUNCH_TEMPLATE_ID" \
+            --versions '$Latest' \
+            --query 'LaunchTemplateVersions[0].LaunchTemplateData.UserData' \
+            --output text)
+
+          if [[ "$current" == "$user_data" ]]; then
+            echo "Launch template user data is up to date."
+          else
+            jq -n --arg user_data "$user_data" '{UserData: $user_data}' > template-data.json
+            aws ec2 create-launch-template-version \
+              --launch-template-id "$LAUNCH_TEMPLATE_ID" \
+              --source-version '$Latest' \
+              --version-description "User data from $GITHUB_SHA" \
+              --launch-template-data file://template-data.json \
+              --query 'LaunchTemplateVersion.VersionNumber' \
+              --output text
           fi
 
-          printf '%s\n%s\n' "$AWS_REGION" "$ECR_REGISTRY/$ECR_REPOSITORY:latest" > scripts/deploy.env
+      - name: Publish image tag to SSM
+        id: tag
+        run: |
+          previous=$(aws ssm get-parameter --name "$IMAGE_TAG_PARAMETER" \
+            --query Parameter.Value --output text)
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "Image tag: $previous -> $IMAGE_TAG"
+
+          aws ssm put-parameter \
+            --name "$IMAGE_TAG_PARAMETER" \
+            --value "$IMAGE_TAG" \
+            --type String \
+            --overwrite \
+            --query Version \
+            --output text
+
+      - name: Create CodeDeploy revision
+        run: |
+          printf '%s\n%s\n%s\n' "$AWS_REGION" "$IMAGE_REPOSITORY" "$IMAGE_TAG_PARAMETER" > scripts/deploy.env
           zip -q -r deployment.zip appspec.yml scripts
           aws s3 cp deployment.zip \
             "s3://$CODEDEPLOY_BUCKET/cloud-project/$GITHUB_SHA.zip"
 
-      - name: Deploy to EC2 with CodeDeploy
+      - name: Blue/green deploy with CodeDeploy
         id: deploy
         run: |
           deployment_id=$(aws deploy create-deployment \
             --application-name "$CODEDEPLOY_APPLICATION_NAME" \
             --deployment-group-name "$CODEDEPLOY_DEPLOYMENT_GROUP_NAME" \
             --revision "revisionType=S3,s3Location={bucket=$CODEDEPLOY_BUCKET,key=cloud-project/$GITHUB_SHA.zip,bundleType=zip}" \
-            --description "Deploy $GITHUB_SHA" \
+            --description "Deploy $IMAGE_TAG" \
             --query deploymentId \
             --output text)
 
           echo "deployment-id=$deployment_id" >> "$GITHUB_OUTPUT"
+          echo "Deployment $deployment_id started."
 
           if ! aws deploy wait deployment-successful --deployment-id "$deployment_id"; then
             aws deploy get-deployment \
@@ -130,3 +205,18 @@ jobs:
               --output json
             exit 1
           fi
+
+      # CodeDeploy rolls traffic back to the blue fleet on failure. Put the
+      # previous tag back too, so instances launched later (scale-out, health
+      # replacement) run the image that is actually serving.
+      - name: Restore previous image tag
+        if: failure() && steps.tag.outputs.previous != ''
+        env:
+          PREVIOUS_IMAGE_TAG: ${{ steps.tag.outputs.previous }}
+        run: |
+          aws ssm put-parameter \
+            --name "$IMAGE_TAG_PARAMETER" \
+            --value "$PREVIOUS_IMAGE_TAG" \
+            --type String \
+            --overwrite
+          echo "::warning::Deployment failed; image tag restored to $PREVIOUS_IMAGE_TAG."

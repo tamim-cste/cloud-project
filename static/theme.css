@@ -1,0 +1,424 @@
+/* Shared glass ("transparent") theme with light and dark modes.
+   The mode comes from <html data-theme="light|dark">, set before first paint
+   by the inline script in each page's <head>. Without JavaScript, the
+   operating system preference applies. */
+
+:root {
+  color-scheme: light;
+  --bg-base: linear-gradient(135deg, #e3f3eb, #f3f7f5 50%, #f7e6ea);
+  --blob-green: rgb(8 118 83 / 26%);
+  --blob-red: rgb(229 43 67 / 18%);
+  --glass: rgb(255 255 255 / 48%);
+  --glass-strong: rgb(255 255 255 / 62%);
+  --glass-border: rgb(255 255 255 / 70%);
+  --glass-shadow: 0 24px 70px rgb(16 60 44 / 16%);
+  --text: #10241c;
+  --text-muted: #48594f;
+  --accent: #087653;
+  --accent-2: #d9233e;
+  --on-accent: #ffffff;
+  --chip-bg: rgb(8 118 83 / 10%);
+  --chip-border: rgb(8 118 83 / 24%);
+  --hover: rgb(16 36 28 / 8%);
+  --focus: #087653;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-base: linear-gradient(135deg, #03130d, #072519 52%, #1a0910);
+  --blob-green: rgb(52 201 142 / 22%);
+  --blob-red: rgb(255 90 110 / 16%);
+  --glass: rgb(255 255 255 / 6%);
+  --glass-strong: rgb(255 255 255 / 10%);
+  --glass-border: rgb(255 255 255 / 14%);
+  --glass-shadow: 0 24px 70px rgb(0 0 0 / 45%);
+  --text: #eaf5ef;
+  --text-muted: #a7bab1;
+  --accent: #34c98e;
+  --accent-2: #ff5a6e;
+  --on-accent: #03130d;
+  --chip-bg: rgb(52 201 142 / 12%);
+  --chip-border: rgb(52 201 142 / 30%);
+  --hover: rgb(255 255 255 / 10%);
+  --focus: #34c98e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg-base: linear-gradient(135deg, #03130d, #072519 52%, #1a0910);
+    --blob-green: rgb(52 201 142 / 22%);
+    --blob-red: rgb(255 90 110 / 16%);
+    --glass: rgb(255 255 255 / 6%);
+    --glass-strong: rgb(255 255 255 / 10%);
+    --glass-border: rgb(255 255 255 / 14%);
+    --glass-shadow: 0 24px 70px rgb(0 0 0 / 45%);
+    --text: #eaf5ef;
+    --text-muted: #a7bab1;
+    --accent: #34c98e;
+    --accent-2: #ff5a6e;
+    --on-accent: #03130d;
+    --chip-bg: rgb(52 201 142 / 12%);
+    --chip-border: rgb(52 201 142 / 30%);
+    --hover: rgb(255 255 255 / 10%);
+    --focus: #34c98e;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--bg-base) fixed;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 82% 14%, var(--blob-red), transparent 34%),
+    radial-gradient(ellipse at 12% 80%, var(--blob-green), transparent 40%);
+  background-attachment: fixed;
+  transition: color 200ms ease;
+}
+
+/* Frosted glass surface shared by the header, the hero card and the cards. */
+.glass {
+  border: 1px solid var(--glass-border);
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: var(--glass-strong);
+  }
+}
+
+.site-header {
+  position: sticky;
+  top: 16px;
+  z-index: 10;
+  display: flex;
+  width: min(100%, 960px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 16px;
+}
+
+.brand,
+.site-nav a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.brand {
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.site-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.site-nav a {
+  padding: 9px 13px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 160ms ease;
+}
+
+.site-nav a[aria-current="page"] {
+  background: var(--hover);
+}
+
+.site-nav a:hover,
+.theme-toggle:hover {
+  background: var(--hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.theme-toggle {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.theme-toggle[hidden] {
+  display: none;
+}
+
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Show the moon in light mode (switch to dark) and the sun in dark mode. */
+.theme-toggle .icon-sun,
+:root[data-theme="dark"] .theme-toggle .icon-moon {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle .icon-sun {
+  display: block;
+}
+
+main {
+  width: min(100%, 680px);
+  margin: auto;
+  padding: clamp(36px, 8vw, 72px);
+  border-radius: 28px;
+  text-align: center;
+}
+
+.sparkle {
+  display: inline-grid;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 24px;
+  place-items: center;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #087653, #e52b43);
+  box-shadow: 0 10px 24px rgb(8 118 83 / 28%);
+  color: #fff;
+  font-size: 28px;
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.2rem, 7vw, 4.1rem);
+  line-height: 1.08;
+  letter-spacing: -0.05em;
+}
+
+.gradient-text {
+  background: linear-gradient(100deg, var(--accent), var(--accent-2));
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.description {
+  max-width: 440px;
+  margin: 22px auto 0;
+  color: var(--text-muted);
+  font-size: clamp(1rem, 2.5vw, 1.12rem);
+  line-height: 1.7;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.cta:hover {
+  background: var(--accent-2);
+  transform: translateY(-2px);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 15px;
+  border: 1px solid var(--chip-border);
+  border-radius: 999px;
+  background: var(--chip-bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.status::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--chip-bg);
+  content: "";
+}
+
+.destinations {
+  width: min(100%, 960px);
+  margin: 34px auto 8px;
+}
+
+.destinations-heading {
+  margin: 0 0 16px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+.destination-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.destination-card {
+  overflow: hidden;
+  border-radius: 18px;
+  transition: transform 180ms ease;
+}
+
+.destination-card:hover {
+  transform: translateY(-5px);
+}
+
+.destination-art {
+  display: grid;
+  min-height: 132px;
+  place-items: center;
+  font-size: 48px;
+}
+
+.cox-art {
+  background:
+    radial-gradient(circle at 68% 32%, #f42a41 0 16%, transparent 16.5%),
+    linear-gradient(160deg, #c8eedb 0%, #83cda9 48%, #23875d 49%, #126044 100%);
+}
+
+.sundarbans-art {
+  background: linear-gradient(160deg, #c9e9c2 0%, #73b67f 50%, #347953 51%, #194c41 100%);
+}
+
+.sajek-art {
+  background:
+    radial-gradient(circle at 32% 30%, #f42a41 0 12%, transparent 12.5%),
+    linear-gradient(160deg, #d9eed8 0%, #9ac99c 48%, #719e80 49%, #496c61 100%);
+}
+
+.destination-copy {
+  padding: 16px 18px 18px;
+}
+
+.destination-copy h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
+.destination-copy p {
+  margin: 7px 0 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.flag {
+  position: relative;
+  width: min(180px, 60vw);
+  aspect-ratio: 10 / 6;
+  margin: 0 auto 28px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #006a4e;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 22%);
+}
+
+.flag::before {
+  position: absolute;
+  top: 50%;
+  left: 45%;
+  height: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f42a41;
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+@media (max-width: 680px) {
+  .destination-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .destination-art {
+    min-height: 112px;
+  }
+}
+
+@media (max-width: 420px) {
+  body {
+    padding: 16px;
+  }
+
+  .site-header {
+    padding-left: 12px;
+  }
+
+  .site-nav a {
+    padding: 8px 9px;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}

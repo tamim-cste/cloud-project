@@ -3,316 +3,64 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>My First Cloud Project</title>
-    <style>
-      :root {
-        color-scheme: light;
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        background: #064b39;
-        color: #173d31;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        min-height: 100vh;
-        margin: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 24px;
-        background:
-          radial-gradient(ellipse at 82% 18%, rgb(244 42 65 / 30%), transparent 30%),
-          radial-gradient(ellipse at 16% 78%, rgb(48 156 112 / 32%), transparent 36%),
-          linear-gradient(135deg, #064b39, #087653 54%, #033629);
-      }
-
-      .site-header {
-        display: flex;
-        width: min(100%, 960px);
-        align-items: center;
-        justify-content: space-between;
-        padding: 10px 12px 10px 18px;
-        border: 1px solid rgb(255 255 255 / 24%);
-        border-radius: 16px;
-        background: rgb(3 54 41 / 62%);
-        backdrop-filter: blur(12px);
-      }
-
-      .brand,
-      .site-nav a {
-        color: #fff;
-        text-decoration: none;
-      }
-
-      .brand {
-        font-size: 15px;
-        font-weight: 750;
-        letter-spacing: -0.02em;
-      }
-
-      .site-nav {
-        display: flex;
-        gap: 4px;
-      }
-
-      .site-nav a {
-        padding: 9px 13px;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 600;
-        transition: background-color 160ms ease;
-      }
-
-      .site-nav a:hover,
-      .site-nav a:focus-visible {
-        outline: none;
-        background: rgb(255 255 255 / 16%);
-      }
-
-      main {
-        position: relative;
-        width: min(100%, 680px);
-        margin: auto;
-        padding: clamp(36px, 8vw, 72px);
-        overflow: hidden;
-        border: 1px solid rgb(255 255 255 / 75%);
-        border-radius: 28px;
-        background: rgb(248 251 255 / 97%);
-        box-shadow: 0 32px 90px rgb(3 39 29 / 40%);
-        text-align: center;
-      }
-
-      .sparkle {
-        display: inline-grid;
-        width: 58px;
-        height: 58px;
-        margin-bottom: 24px;
-        place-items: center;
-        border-radius: 18px;
-        background: linear-gradient(135deg, #087653, #f42a41);
-        box-shadow: 0 10px 24px rgb(8 118 83 / 28%);
-        font-size: 28px;
-      }
-
-      .eyebrow {
-        margin: 0 0 14px;
-        color: #087653;
-        font-size: 12px;
-        font-weight: 800;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-      }
-
-      h1 {
-        margin: 0;
-        font-size: clamp(2.2rem, 7vw, 4.1rem);
-        line-height: 1.08;
-        letter-spacing: -0.055em;
-      }
-
-      h1 span {
-        background: linear-gradient(100deg, #087653, #15966a 52%, #e52b43);
-        background-clip: text;
-        -webkit-text-fill-color: transparent;
-      }
-
-      .description {
-        max-width: 430px;
-        margin: 22px auto 0;
-        color: #64748b;
-        font-size: clamp(1rem, 2.5vw, 1.12rem);
-        line-height: 1.7;
-      }
-
-      .cta {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        margin-top: 26px;
-        padding: 12px 20px;
-        border: 0;
-        border-radius: 999px;
-        background: #087653;
-        color: #fff;
-        font-size: 14px;
-        font-weight: 700;
-        text-decoration: none;
-        transition: background-color 180ms ease, transform 180ms ease;
-      }
-
-      .cta:hover,
-      .cta:focus-visible {
-        background: #d9233e;
-        transform: translateY(-2px);
-      }
-
-      .cta:focus-visible {
-        outline: 3px solid #f42a41;
-        outline-offset: 3px;
-      }
-
-      .status {
-        display: inline-flex;
-        align-items: center;
-        gap: 9px;
-        margin-top: 32px;
-        padding: 10px 15px;
-        border: 1px solid #c9e6d8;
-        border-radius: 999px;
-        background: #edf8f1;
-        color: #176344;
-        font-size: 13px;
-        font-weight: 650;
-      }
-
-      .status::before {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: #087653;
-        box-shadow: 0 0 0 4px rgb(8 118 83 / 16%);
-        content: "";
-      }
-
-      .destinations {
-        width: min(100%, 960px);
-        margin: 34px auto 8px;
-      }
-
-      .destinations-heading {
-        margin: 0 0 16px;
-        color: #fff;
-        font-size: 1.15rem;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        text-align: center;
-      }
-
-      .destination-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 16px;
-      }
-
-      .destination-card {
-        overflow: hidden;
-        border: 1px solid rgb(255 255 255 / 28%);
-        border-radius: 18px;
-        background: rgb(248 251 255 / 97%);
-        box-shadow: 0 16px 38px rgb(3 39 29 / 24%);
-        transition: transform 180ms ease, box-shadow 180ms ease;
-      }
-
-      .destination-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 22px 46px rgb(3 39 29 / 34%);
-      }
-
-      .destination-art {
-        display: grid;
-        min-height: 132px;
-        place-items: center;
-        font-size: 48px;
-      }
-
-      .cox-art {
-        background:
-          radial-gradient(circle at 68% 32%, #f42a41 0 16%, transparent 16.5%),
-          linear-gradient(160deg, #c8eedb 0%, #83cda9 48%, #23875d 49%, #126044 100%);
-      }
-
-      .sundarbans-art {
-        background: linear-gradient(160deg, #c9e9c2 0%, #73b67f 50%, #347953 51%, #194c41 100%);
-      }
-
-      .sajek-art {
-        background:
-          radial-gradient(circle at 32% 30%, #f42a41 0 12%, transparent 12.5%),
-          linear-gradient(160deg, #d9eed8 0%, #9ac99c 48%, #719e80 49%, #496c61 100%);
-      }
-
-      .destination-copy {
-        padding: 16px 18px 18px;
-      }
-
-      .destination-copy h3 {
-        margin: 0;
-        color: #17533d;
-        font-size: 1.05rem;
-        letter-spacing: -0.02em;
-      }
-
-      .destination-copy p {
-        margin: 7px 0 0;
-        color: #64748b;
-        font-size: 0.88rem;
-        line-height: 1.5;
-      }
-
-      @media (max-width: 420px) {
-        body {
-          padding: 16px;
-        }
-
-        .site-header {
-          padding-left: 12px;
-        }
-
-        .site-nav a {
-          padding: 8px 9px;
-          font-size: 13px;
-        }
-      }
-
-      @media (max-width: 680px) {
-        .destination-grid {
-          grid-template-columns: 1fr;
-        }
-
-        .destination-art {
-          min-height: 112px;
-        }
-      }
-    </style>
+    <meta name="color-scheme" content="light dark">
+    <title>Farman Arefin Tamim | Cloud Project</title>
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem("theme");
+          if (theme !== "light" && theme !== "dark") {
+            theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          }
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (error) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="/static/theme.css">
+    <script src="/static/theme.js" defer></script>
   </head>
   <body>
-    <header class="site-header">
-      <a class="brand" href="#home">Cloud Project</a>
-      <nav class="site-nav" aria-label="Main navigation">
-        <a href="#home" aria-current="page">Home</a>
-        <a href="#about">About</a>
-        <a href="#status">Status</a>
-      </nav>
+    <header class="site-header glass">
+      <a class="brand" href="/">Cloud Project</a>
+      <div class="header-actions">
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="/" aria-current="page">Home</a>
+          <a href="/status">Status</a>
+        </nav>
+        <button class="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" data-theme-toggle hidden>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+      </div>
     </header>
-    <main id="home">
+    <main class="glass">
       <div class="sparkle" aria-hidden="true">✦</div>
-      <p class="eyebrow">A bright new beginning</p>
-      <h1>Hey! This is my <span>first Cloud Project.</span></h1>
-      <p class="description" id="about">A little idea, a big sky, and the start of something wonderful.</p>
-      <a class="cta" href="/status">Check project status</a>
-      <div class="status" id="status">Up and running in the cloud</div>
+      <p class="eyebrow">My first Cloud Project</p>
+      <h1><span class="gradient-text">Farman Arefin Tamim</span></h1>
+      <p class="description">A little idea, a big sky, and the start of something wonderful.</p>
+      <div class="actions">
+        <a class="cta" href="/status">Check project status</a>
+        <div class="status">Up and running in the cloud</div>
+      </div>
     </main>
     <section class="destinations" aria-labelledby="destinations-heading">
       <h2 class="destinations-heading" id="destinations-heading">Discover beautiful Bangladesh</h2>
       <div class="destination-grid">
-        <article class="destination-card">
+        <article class="destination-card glass">
           <div class="destination-art cox-art" aria-hidden="true">🌊</div>
           <div class="destination-copy">
             <h3>Cox's Bazar</h3>
             <p>Unwind beside endless waves on the world's longest natural sea beach.</p>
           </div>
         </article>
-        <article class="destination-card">
+        <article class="destination-card glass">
           <div class="destination-art sundarbans-art" aria-hidden="true">🐅</div>
           <div class="destination-copy">
             <h3>The Sundarbans</h3>
             <p>Explore a lush mangrove wilderness alive with winding rivers and wildlife.</p>
           </div>
         </article>
-        <article class="destination-card">
+        <article class="destination-card glass">
           <div class="destination-art sajek-art" aria-hidden="true">⛰️</div>
           <div class="destination-copy">
             <h3>Sajek Valley</h3>

@@ -15,12 +15,17 @@ func TestPageRoutes(t *testing.T) {
 		wantContent    []string
 	}{
 		{path: "/", wantStatusCode: http.StatusOK, wantContent: []string{
+			"Farman Arefin Tamim",
 			`href="/status">Check project status`,
+			"data-theme-toggle",
 			"Cox's Bazar",
 			"The Sundarbans",
 			"Sajek Valley",
 		}},
 		{path: "/status", wantStatusCode: http.StatusOK, wantContent: []string{"Victory Day", `aria-label="Flag of Bangladesh"`}},
+		{path: "/static/theme.css", wantStatusCode: http.StatusOK, wantContent: []string{`:root[data-theme="dark"]`}},
+		{path: "/static/theme.js", wantStatusCode: http.StatusOK, wantContent: []string{"localStorage"}},
+		{path: "/static/", wantStatusCode: http.StatusNotFound},
 		{path: "/unknown", wantStatusCode: http.StatusNotFound},
 	}
 
