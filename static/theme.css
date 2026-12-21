@@ -1,67 +1,70 @@
-/* Shared glass ("transparent") theme with light and dark modes.
-   The mode comes from <html data-theme="light|dark">, set before first paint
-   by the inline script in each page's <head>. Without JavaScript, the
-   operating system preference applies. */
+/* Shared glass ("transparent") theme with light and dark modes, in blue,
+   black and aquamarine. The mode comes from <html data-theme="light|dark">,
+   set before first paint by the inline script in each page's <head>.
+   Without JavaScript, the operating system preference applies. */
 
 :root {
   color-scheme: light;
-  --bg-base: linear-gradient(135deg, #e3f3eb, #f3f7f5 50%, #f7e6ea);
-  --blob-green: rgb(8 118 83 / 26%);
-  --blob-red: rgb(229 43 67 / 18%);
+  --bg-base: linear-gradient(135deg, #e3fbf3, #eef3ff 50%, #dce7ff);
+  --blob-aqua: rgb(127 255 212 / 45%);
+  --blob-blue: rgb(37 99 235 / 22%);
   --glass: rgb(255 255 255 / 48%);
   --glass-strong: rgb(255 255 255 / 62%);
   --glass-border: rgb(255 255 255 / 70%);
-  --glass-shadow: 0 24px 70px rgb(16 60 44 / 16%);
-  --text: #10241c;
-  --text-muted: #48594f;
-  --accent: #087653;
-  --accent-2: #d9233e;
+  --glass-shadow: 0 24px 70px rgb(11 18 32 / 16%);
+  --text: #0b1220;
+  --text-muted: #44506a;
+  --accent: #1d4ed8;
+  --accent-2: #0d9488;
+  --accent-hover: #1e3a8a;
   --on-accent: #ffffff;
-  --chip-bg: rgb(8 118 83 / 10%);
-  --chip-border: rgb(8 118 83 / 24%);
-  --hover: rgb(16 36 28 / 8%);
-  --focus: #087653;
+  --chip-bg: rgb(29 78 216 / 8%);
+  --chip-border: rgb(29 78 216 / 22%);
+  --hover: rgb(11 18 32 / 8%);
+  --focus: #1d4ed8;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg-base: linear-gradient(135deg, #03130d, #072519 52%, #1a0910);
-  --blob-green: rgb(52 201 142 / 22%);
-  --blob-red: rgb(255 90 110 / 16%);
+  --bg-base: linear-gradient(135deg, #020409, #060b18 55%, #03141a);
+  --blob-aqua: rgb(127 255 212 / 14%);
+  --blob-blue: rgb(37 99 235 / 28%);
   --glass: rgb(255 255 255 / 6%);
   --glass-strong: rgb(255 255 255 / 10%);
   --glass-border: rgb(255 255 255 / 14%);
-  --glass-shadow: 0 24px 70px rgb(0 0 0 / 45%);
-  --text: #eaf5ef;
-  --text-muted: #a7bab1;
-  --accent: #34c98e;
-  --accent-2: #ff5a6e;
-  --on-accent: #03130d;
-  --chip-bg: rgb(52 201 142 / 12%);
-  --chip-border: rgb(52 201 142 / 30%);
+  --glass-shadow: 0 24px 70px rgb(0 0 0 / 55%);
+  --text: #e8f1ff;
+  --text-muted: #9fb0c8;
+  --accent: #7fffd4;
+  --accent-2: #60a5fa;
+  --accent-hover: #60a5fa;
+  --on-accent: #05070d;
+  --chip-bg: rgb(127 255 212 / 10%);
+  --chip-border: rgb(127 255 212 / 28%);
   --hover: rgb(255 255 255 / 10%);
-  --focus: #34c98e;
+  --focus: #7fffd4;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg-base: linear-gradient(135deg, #03130d, #072519 52%, #1a0910);
-    --blob-green: rgb(52 201 142 / 22%);
-    --blob-red: rgb(255 90 110 / 16%);
+    --bg-base: linear-gradient(135deg, #020409, #060b18 55%, #03141a);
+    --blob-aqua: rgb(127 255 212 / 14%);
+    --blob-blue: rgb(37 99 235 / 28%);
     --glass: rgb(255 255 255 / 6%);
     --glass-strong: rgb(255 255 255 / 10%);
     --glass-border: rgb(255 255 255 / 14%);
-    --glass-shadow: 0 24px 70px rgb(0 0 0 / 45%);
-    --text: #eaf5ef;
-    --text-muted: #a7bab1;
-    --accent: #34c98e;
-    --accent-2: #ff5a6e;
-    --on-accent: #03130d;
-    --chip-bg: rgb(52 201 142 / 12%);
-    --chip-border: rgb(52 201 142 / 30%);
+    --glass-shadow: 0 24px 70px rgb(0 0 0 / 55%);
+    --text: #e8f1ff;
+    --text-muted: #9fb0c8;
+    --accent: #7fffd4;
+    --accent-2: #60a5fa;
+    --accent-hover: #60a5fa;
+    --on-accent: #05070d;
+    --chip-bg: rgb(127 255 212 / 10%);
+    --chip-border: rgb(127 255 212 / 28%);
     --hover: rgb(255 255 255 / 10%);
-    --focus: #34c98e;
+    --focus: #7fffd4;
   }
 }
 
@@ -84,8 +87,8 @@ body {
   gap: 24px;
   padding: 24px;
   background:
-    radial-gradient(ellipse at 82% 14%, var(--blob-red), transparent 34%),
-    radial-gradient(ellipse at 12% 80%, var(--blob-green), transparent 40%);
+    radial-gradient(ellipse at 82% 14%, var(--blob-aqua), transparent 34%),
+    radial-gradient(ellipse at 12% 80%, var(--blob-blue), transparent 40%);
   background-attachment: fixed;
   transition: color 200ms ease;
 }
@@ -211,9 +214,9 @@ main {
   margin-bottom: 24px;
   place-items: center;
   border-radius: 18px;
-  background: linear-gradient(135deg, #087653, #e52b43);
-  box-shadow: 0 10px 24px rgb(8 118 83 / 28%);
-  color: #fff;
+  background: linear-gradient(135deg, #2563eb, #7fffd4);
+  box-shadow: 0 10px 24px rgb(37 99 235 / 30%);
+  color: #05070d;
   font-size: 28px;
 }
 
@@ -272,7 +275,7 @@ h1 {
 }
 
 .cta:hover {
-  background: var(--accent-2);
+  background: var(--accent-hover);
   transform: translateY(-2px);
 }
 
@@ -336,18 +339,18 @@ h1 {
 
 .cox-art {
   background:
-    radial-gradient(circle at 68% 32%, #f42a41 0 16%, transparent 16.5%),
-    linear-gradient(160deg, #c8eedb 0%, #83cda9 48%, #23875d 49%, #126044 100%);
+    radial-gradient(circle at 68% 32%, #7fffd4 0 16%, transparent 16.5%),
+    linear-gradient(160deg, #dbeafe 0%, #93c5fd 48%, #2563eb 49%, #1e3a8a 100%);
 }
 
 .sundarbans-art {
-  background: linear-gradient(160deg, #c9e9c2 0%, #73b67f 50%, #347953 51%, #194c41 100%);
+  background: linear-gradient(160deg, #ccfbf1 0%, #5eead4 50%, #0f766e 51%, #0b1f2a 100%);
 }
 
 .sajek-art {
   background:
-    radial-gradient(circle at 32% 30%, #f42a41 0 12%, transparent 12.5%),
-    linear-gradient(160deg, #d9eed8 0%, #9ac99c 48%, #719e80 49%, #496c61 100%);
+    radial-gradient(circle at 32% 30%, #7fffd4 0 12%, transparent 12.5%),
+    linear-gradient(160deg, #e0e7ff 0%, #a5b4fc 48%, #3b5bdb 49%, #111827 100%);
 }
 
 .destination-copy {
