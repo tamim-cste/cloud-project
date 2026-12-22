@@ -80,12 +80,20 @@ jobs:
       #     vuln-type: os,library
       #     severity: CRITICAL,HIGH
 
+  # Surge deployment on the Auto Scaling group, one instance at a time:
+  #   1. publish a launch template version that runs the new image and point
+  #      the group at it;
+  #   2. scale up by 1, so the group launches an instance from that version;
+  #   3. wait until it is InService and healthy in the load balancer;
+  #   4. scale down by 1 by terminating an old instance.
+  # With one instance (the default) that is a single up/down cycle. The old
+  # instance keeps serving until its replacement is healthy; if the new one
+  # never is, the job removes it and puts the previous version back.
   CD:
-    name: Blue/green deploy to EC2 Auto Scaling
+    name: Deploy to Auto Scaling group (scale up, then down)
     needs: CI
     runs-on: ubuntu-latest
-    # One deployment at a time: each run writes the image tag to SSM, and the
-    # deployment group accepts only one active deployment.
+    # One deployment at a time: two runs changing capacity would interfere.
     concurrency:
       group: production-deploy
       cancel-in-progress: false
@@ -94,14 +102,12 @@ jobs:
       id-token: write
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
+      ASG_NAME: ${{ vars.ASG_NAME }}
       ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
-      CODEDEPLOY_APPLICATION_NAME: ${{ vars.CODEDEPLOY_APPLICATION_NAME }}
-      CODEDEPLOY_DEPLOYMENT_GROUP_NAME: ${{ vars.CODEDEPLOY_DEPLOYMENT_GROUP_NAME }}
-      CODEDEPLOY_BUCKET: ${{ vars.CODEDEPLOY_BUCKET }}
-      IMAGE_TAG_PARAMETER: ${{ vars.IMAGE_TAG_PARAMETER }}
-      LAUNCH_TEMPLATE_ID: ${{ vars.LAUNCH_TEMPLATE_ID }}
       IMAGE_REPOSITORY: ${{ needs.CI.outputs.ecr_registry }}/${{ vars.ECR_REPOSITORY }}
       IMAGE_TAG: ${{ needs.CI.outputs.image_tag }}
+      # Ceiling for one new instance to boot, start the app and turn healthy.
+      WAIT_TIMEOUT_SECS: 900
 
     steps:
       - name: Check out source
@@ -110,9 +116,7 @@ jobs:
       - name: Check configuration
         run: |
           missing=0
-          for name in AWS_REGION ECR_REPOSITORY CODEDEPLOY_APPLICATION_NAME \
-            CODEDEPLOY_DEPLOYMENT_GROUP_NAME CODEDEPLOY_BUCKET \
-            IMAGE_TAG_PARAMETER LAUNCH_TEMPLATE_ID; do
+          for name in AWS_REGION ASG_NAME ECR_REPOSITORY; do
             if [[ -z "${!name}" ]]; then
               echo "::error::Set the $name repository variable."
               missing=1
@@ -130,93 +134,259 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # CodeDeploy launches the green fleet from this launch template, so the
-      # user data must be in place before the deployment starts. A new version
-      # is created only when the rendered user data changed.
-      - name: Update launch template user data
+      - name: Inspect Auto Scaling group
+        id: asg
+        run: |
+          aws autoscaling describe-auto-scaling-groups \
+            --auto-scaling-group-names "$ASG_NAME" \
+            --query 'AutoScalingGroups[0]' --output json > asg.json
+
+          if [[ "$(jq -r 'type' asg.json)" != object ]]; then
+            echo "::error::Auto Scaling group $ASG_NAME was not found."
+            exit 1
+          fi
+
+          template_id=$(jq -r '.LaunchTemplate.LaunchTemplateId // empty' asg.json)
+          if [[ -z "$template_id" ]]; then
+            echo "::error::$ASG_NAME must use a launch template (not a mixed instances policy or launch configuration)."
+            exit 1
+          fi
+          if [[ "$(jq '.TargetGroupARNs | length' asg.json)" == 0 ]]; then
+            echo "::error::$ASG_NAME is not attached to a load balancer target group."
+            exit 1
+          fi
+
+          # Resolve $Latest/$Default to a number now, before this run adds a
+          # version, so a rollback returns to what is actually serving.
+          previous_version=$(jq -r '.LaunchTemplate.Version' asg.json)
+          if [[ ! "$previous_version" =~ ^[0-9]+$ ]]; then
+            previous_version=$(aws ec2 describe-launch-template-versions \
+              --launch-template-id "$template_id" --versions "$previous_version" \
+              --query 'LaunchTemplateVersions[0].VersionNumber' --output text)
+          fi
+
+          old_instances=$(jq -r '[.Instances[]
+            | select(.LifecycleState | test("^(Pending|InService)"))
+            | .InstanceId] | join(" ")' asg.json)
+
+          {
+            echo "template-id=$template_id"
+            echo "previous-version=$previous_version"
+            echo "old-instances=$old_instances"
+            echo "desired=$(jq '.DesiredCapacity' asg.json)"
+            echo "min=$(jq '.MinSize' asg.json)"
+            echo "max=$(jq '.MaxSize' asg.json)"
+            echo "target-groups=$(jq -r '.TargetGroupARNs | join(" ")' asg.json)"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Group: min $(jq '.MinSize' asg.json), desired $(jq '.DesiredCapacity' asg.json), max $(jq '.MaxSize' asg.json)."
+          echo "Serving launch template $template_id version $previous_version on: ${old_instances:-no instances}"
+
+      # The image tag is built into the user data, so each launch template
+      # version runs exactly one image. Later scale-outs and health
+      # replacements launch the version the group points at.
+      - name: Create launch template version
+        id: template
+        env:
+          LAUNCH_TEMPLATE_ID: ${{ steps.asg.outputs.template-id }}
         run: |
           sed \
             -e "s|__AWS_REGION__|$AWS_REGION|g" \
             -e "s|__IMAGE_REPOSITORY__|$IMAGE_REPOSITORY|g" \
-            -e "s|__IMAGE_TAG_PARAMETER__|$IMAGE_TAG_PARAMETER|g" \
+            -e "s|__IMAGE_TAG__|$IMAGE_TAG|g" \
             scripts/user-data.sh > user-data.rendered.sh
-          user_data=$(base64 -w0 user-data.rendered.sh)
 
-          current=$(aws ec2 describe-launch-template-versions \
+          jq -n --arg user_data "$(base64 -w0 user-data.rendered.sh)" \
+            '{UserData: $user_data}' > template-data.json
+
+          version=$(aws ec2 create-launch-template-version \
             --launch-template-id "$LAUNCH_TEMPLATE_ID" \
-            --versions '$Latest' \
-            --query 'LaunchTemplateVersions[0].LaunchTemplateData.UserData' \
+            --source-version '$Latest' \
+            --version-description "$IMAGE_TAG from $GITHUB_SHA" \
+            --launch-template-data file://template-data.json \
+            --query 'LaunchTemplateVersion.VersionNumber' \
             --output text)
 
-          if [[ "$current" == "$user_data" ]]; then
-            echo "Launch template user data is up to date."
-          else
-            jq -n --arg user_data "$user_data" '{UserData: $user_data}' > template-data.json
-            aws ec2 create-launch-template-version \
-              --launch-template-id "$LAUNCH_TEMPLATE_ID" \
-              --source-version '$Latest' \
-              --version-description "User data from $GITHUB_SHA" \
-              --launch-template-data file://template-data.json \
-              --query 'LaunchTemplateVersion.VersionNumber' \
-              --output text
-          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Created launch template version $version for $IMAGE_TAG."
 
-      - name: Publish image tag to SSM
-        id: tag
-        run: |
-          previous=$(aws ssm get-parameter --name "$IMAGE_TAG_PARAMETER" \
-            --query Parameter.Value --output text)
-          echo "previous=$previous" >> "$GITHUB_OUTPUT"
-          echo "Image tag: $previous -> $IMAGE_TAG"
-
-          aws ssm put-parameter \
-            --name "$IMAGE_TAG_PARAMETER" \
-            --value "$IMAGE_TAG" \
-            --type String \
-            --overwrite \
-            --query Version \
-            --output text
-
-      - name: Create CodeDeploy revision
-        run: |
-          printf '%s\n%s\n%s\n' "$AWS_REGION" "$IMAGE_REPOSITORY" "$IMAGE_TAG_PARAMETER" > scripts/deploy.env
-          zip -q -r deployment.zip appspec.yml scripts
-          aws s3 cp deployment.zip \
-            "s3://$CODEDEPLOY_BUCKET/cloud-project/$GITHUB_SHA.zip"
-
-      - name: Blue/green deploy with CodeDeploy
-        id: deploy
-        run: |
-          deployment_id=$(aws deploy create-deployment \
-            --application-name "$CODEDEPLOY_APPLICATION_NAME" \
-            --deployment-group-name "$CODEDEPLOY_DEPLOYMENT_GROUP_NAME" \
-            --revision "revisionType=S3,s3Location={bucket=$CODEDEPLOY_BUCKET,key=cloud-project/$GITHUB_SHA.zip,bundleType=zip}" \
-            --description "Deploy $IMAGE_TAG" \
-            --query deploymentId \
-            --output text)
-
-          echo "deployment-id=$deployment_id" >> "$GITHUB_OUTPUT"
-          echo "Deployment $deployment_id started."
-
-          if ! aws deploy wait deployment-successful --deployment-id "$deployment_id"; then
-            aws deploy get-deployment \
-              --deployment-id "$deployment_id" \
-              --query 'deploymentInfo.{status:status,errorInformation:errorInformation,instanceSummary:deploymentOverview}' \
-              --output json
-            exit 1
-          fi
-
-      # CodeDeploy rolls traffic back to the blue fleet on failure. Put the
-      # previous tag back too, so instances launched later (scale-out, health
-      # replacement) run the image that is actually serving.
-      - name: Restore previous image tag
-        if: failure() && steps.tag.outputs.previous != ''
+      # From here on, every instance the group launches runs the new image.
+      # Max size is raised only if desired + 1 would exceed it.
+      - name: Point the group at the new version
+        id: switch
         env:
-          PREVIOUS_IMAGE_TAG: ${{ steps.tag.outputs.previous }}
+          LAUNCH_TEMPLATE_ID: ${{ steps.asg.outputs.template-id }}
+          NEW_VERSION: ${{ steps.template.outputs.version }}
+          DESIRED: ${{ steps.asg.outputs.desired }}
+          MAX: ${{ steps.asg.outputs.max }}
         run: |
-          aws ssm put-parameter \
-            --name "$IMAGE_TAG_PARAMETER" \
-            --value "$PREVIOUS_IMAGE_TAG" \
-            --type String \
-            --overwrite
-          echo "::warning::Deployment failed; image tag restored to $PREVIOUS_IMAGE_TAG."
+          surge_max=$(( DESIRED + 1 > MAX ? DESIRED + 1 : MAX ))
+          aws autoscaling update-auto-scaling-group \
+            --auto-scaling-group-name "$ASG_NAME" \
+            --launch-template "LaunchTemplateId=$LAUNCH_TEMPLATE_ID,Version=$NEW_VERSION" \
+            --max-size "$surge_max"
+          echo "switched=true" >> "$GITHUB_OUTPUT"
+          echo "Group now launches version $NEW_VERSION (max size $surge_max)."
+
+      - name: Scale up by 1, wait for healthy, scale down by 1
+        env:
+          NEW_VERSION: ${{ steps.template.outputs.version }}
+          OLD_INSTANCES: ${{ steps.asg.outputs.old-instances }}
+          TARGET_GROUPS: ${{ steps.asg.outputs.target-groups }}
+        run: |
+          describe_group() {
+            aws autoscaling describe-auto-scaling-groups \
+              --auto-scaling-group-names "$ASG_NAME" \
+              --query 'AutoScalingGroups[0]' --output json
+          }
+
+          # Number of instances on the new version that are InService in the
+          # group and healthy in every target group.
+          healthy_new_count() {
+            local group ids healthy tg
+            group=$(describe_group)
+            ids=$(jq -r --arg v "$NEW_VERSION" '.Instances[]
+              | select(.LaunchTemplate.Version == $v and .LifecycleState == "InService")
+              | .InstanceId' <<<"$group" | sort)
+            healthy=$ids
+            for tg in $TARGET_GROUPS; do
+              healthy=$(comm -12 <(echo "$healthy") <(aws elbv2 describe-target-health \
+                --target-group-arn "$tg" \
+                --query "TargetHealthDescriptions[?TargetHealth.State=='healthy'].Target.Id" \
+                --output text | tr '\t' '\n' | sort))
+            done
+            grep -c . <<<"$healthy" || true
+          }
+
+          if [[ -z "$OLD_INSTANCES" ]]; then
+            echo "The group has no running instances; new launches will use version $NEW_VERSION."
+            exit 0
+          fi
+
+          replaced=0
+          for old in $OLD_INSTANCES; do
+            # Scale up by 1.
+            desired=$(describe_group | jq '.DesiredCapacity')
+            echo ">>> Scaling up: desired $desired -> $((desired + 1))"
+            aws autoscaling set-desired-capacity \
+              --auto-scaling-group-name "$ASG_NAME" \
+              --desired-capacity "$((desired + 1))"
+
+            # Wait for the new instance to be InService and healthy.
+            deadline=$(( $(date +%s) + WAIT_TIMEOUT_SECS ))
+            while true; do
+              count=$(healthy_new_count)
+              echo "    healthy instances on version $NEW_VERSION: $count/$((replaced + 1))"
+              (( count >= replaced + 1 )) && break
+              if (( $(date +%s) >= deadline )); then
+                echo "::error::No new healthy instance within $WAIT_TIMEOUT_SECS seconds. Check /var/log/user-data.log on the new instance."
+                exit 1
+              fi
+              sleep 15
+            done
+
+            # Scale down by 1: remove this old instance, not whichever one the
+            # termination policy would pick. The group drains it from the
+            # load balancer before terminating it.
+            echo ">>> Scaling down: terminating old instance $old"
+            aws autoscaling terminate-instance-in-auto-scaling-group \
+              --instance-id "$old" \
+              --should-decrement-desired-capacity \
+              --query 'Activity.Description' --output text
+            replaced=$((replaced + 1))
+          done
+
+          echo ">>> Waiting for old instances to leave the group"
+          deadline=$(( $(date +%s) + WAIT_TIMEOUT_SECS ))
+          while describe_group | jq -e --arg old "$OLD_INSTANCES" \
+              '($old | split(" ")) as $ids | any(.Instances[]; .InstanceId as $i | $ids | index($i))' >/dev/null; do
+            if (( $(date +%s) >= deadline )); then
+              echo "::warning::Old instances are still terminating; the new ones are serving."
+              break
+            fi
+            sleep 10
+          done
+          echo ">>> Deployed $IMAGE_TAG on $replaced instance(s)."
+
+      - name: Make the new version the default
+        env:
+          LAUNCH_TEMPLATE_ID: ${{ steps.asg.outputs.template-id }}
+          NEW_VERSION: ${{ steps.template.outputs.version }}
+        run: |
+          aws ec2 modify-launch-template \
+            --launch-template-id "$LAUNCH_TEMPLATE_ID" \
+            --default-version "$NEW_VERSION" \
+            --query 'LaunchTemplate.DefaultVersionNumber' --output text
+
+      # On failure or cancellation: point the group back at the version that
+      # was serving, remove new instances that are not healthy, and restore
+      # the desired capacity. Old instances still running were never touched.
+      - name: Roll back
+        if: (failure() || cancelled()) && steps.switch.outputs.switched == 'true'
+        env:
+          LAUNCH_TEMPLATE_ID: ${{ steps.asg.outputs.template-id }}
+          PREVIOUS_VERSION: ${{ steps.asg.outputs.previous-version }}
+          NEW_VERSION: ${{ steps.template.outputs.version }}
+          DESIRED: ${{ steps.asg.outputs.desired }}
+          TARGET_GROUPS: ${{ steps.asg.outputs.target-groups }}
+        run: |
+          aws autoscaling update-auto-scaling-group \
+            --auto-scaling-group-name "$ASG_NAME" \
+            --launch-template "LaunchTemplateId=$LAUNCH_TEMPLATE_ID,Version=$PREVIOUS_VERSION"
+          echo "Group points at version $PREVIOUS_VERSION again."
+
+          healthy=""
+          for tg in $TARGET_GROUPS; do
+            healthy+=" $(aws elbv2 describe-target-health --target-group-arn "$tg" \
+              --query "TargetHealthDescriptions[?TargetHealth.State=='healthy'].Target.Id" \
+              --output text)"
+          done
+
+          aws autoscaling describe-auto-scaling-groups \
+            --auto-scaling-group-names "$ASG_NAME" \
+            --query 'AutoScalingGroups[0].Instances' --output json |
+            jq -r --arg v "$NEW_VERSION" '.[]
+              | select(.LaunchTemplate.Version == $v and (.LifecycleState | test("^(Pending|InService)")))
+              | .InstanceId' |
+            while read -r id; do
+              if [[ " $healthy " == *" $id "* ]]; then
+                echo "Keeping healthy new instance $id."
+              else
+                echo "Terminating new instance $id."
+                aws autoscaling terminate-instance-in-auto-scaling-group \
+                  --instance-id "$id" --should-decrement-desired-capacity \
+                  --query 'Activity.Description' --output text || true
+              fi
+            done
+
+          # Each completed up/down cycle left the count unchanged, so the
+          # original desired capacity is right. If a healthy new instance is
+          # left over, the group's OldestLaunchTemplate termination policy
+          # removes it (it is not on the group's version any more).
+          aws autoscaling set-desired-capacity \
+            --auto-scaling-group-name "$ASG_NAME" --desired-capacity "$DESIRED"
+          echo "::warning::Deployment of $IMAGE_TAG failed; rolled back to launch template version $PREVIOUS_VERSION."
+
+      # Undo the temporary max-size increase, whatever the outcome.
+      - name: Restore max size
+        if: always() && steps.switch.outputs.switched == 'true'
+        env:
+          MAX: ${{ steps.asg.outputs.max }}
+        run: |
+          aws autoscaling update-auto-scaling-group \
+            --auto-scaling-group-name "$ASG_NAME" --max-size "$MAX"
+
+      - name: Summary
+        if: always()
+        env:
+          NEW_VERSION: ${{ steps.template.outputs.version }}
+          OLD_INSTANCES: ${{ steps.asg.outputs.old-instances }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Deployment: $JOB_STATUS"
+            echo "- Image: \`$IMAGE_REPOSITORY:$IMAGE_TAG\`"
+            echo "- Auto Scaling group: \`$ASG_NAME\`"
+            echo "- Launch template version: \`${NEW_VERSION:-not created}\`"
+            echo "- Replaced instances: \`${OLD_INSTANCES:-none}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
